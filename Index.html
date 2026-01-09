@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>سجل المبيعات الاصدار 1.0 </title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root { 
+            --header-blue: #bdbebf; 
+            --success-green: #28a745;
+            --danger-red: #dc3545;
+            --bg-body: #d9d9da;
+            --card-bg: #f1f1f1;
+            --shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg-body); margin: 0; padding: 0; }
+        
+        /* --- واجهة الإدخال (2 فوق و 2 تحت) --- */
+        .app-header {
+            background: rgb(236, 235, 235); padding: 15px 20px; display: flex; justify-content: space-between; 
+            align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100;
+        }
+
+        .grid-container { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 15px; 
+            max-width: 700px; 
+            margin: 20px auto; 
+            padding: 10px; 
+        }
+
+        .worker-card { 
+            background: var(--card-bg); border-radius: 15px; overflow: hidden; box-shadow: var(--shadow);
+            transition: 0.3s; border: 1px solid #ddd;
+        }
+
+        .worker-name-box { 
+            background: var(--header-blue); padding: 10px; font-weight: bold; text-align: center;
+            font-size: 1.5rem; border-bottom: 1px solid #ccc; display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+
+        .input-area { padding: 30px; }
+        
+        input[type="number"] { 
+            width: 100%; padding: 15px; border: 2px solid #eee; border-radius: 10px; 
+            text-align: center; font-size: 1.5rem; font-weight: bold; margin-bottom: 12px; box-sizing: border-box;
+        }
+
+        .btn-group { display: flex; gap: 8px; }
+        .btn-action { 
+            flex: 1; padding: 12px 5px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; gap: 4px; transition: 0.2s; color: white;
+            font-size: 0.85rem;
+        }
+
+        .btn-cash { background: linear-gradient(135deg, hwb(51 76% 4%), #ffb300); color: #5c4b00; }
+        .btn-visa { background: linear-gradient(135deg, #00d2ff, #5d00fddf); color: white; }
+        .btn-action:active { transform: scale(0.95); }
+
+        /* --- لوحة المدير المفضلة (التصميم الأصلي) --- */
+        #adminPanel { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 9999; padding: 20px; box-sizing: border-box; overflow-y: auto; }
+        .admin-box { max-width: 900px; margin: 0 auto; padding-bottom: 50px; }
+        
+        .table-responsive { overflow-x: auto; margin-top: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        table { width: 100%; border-collapse: collapse; min-width: 500px; margin-bottom: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 0.9rem; }
+        th { background: #f8f9fa; font-weight: bold; }
+        
+        .worker-section { margin-top: 25px; border-top: 2px solid #333; padding-top: 10px; }
+        .worker-title { background: #333; color: #fff; padding: 8px 15px; display: inline-block; border-radius: 5px; margin-bottom: 10px; font-weight: bold; }
+        .count-badge { background: #ffc107; color: #000; padding: 2px 8px; border-radius: 12px; font-size: 0.85rem; margin-right: 10px; }
+        .total-row { background: #eee; font-weight: bold; }
+        
+        #toast { visibility: hidden; min-width: 200px; background: #333; color: #fff; text-align: center; border-radius: 8px; padding: 15px; position: fixed; z-index: 10000; left: 50%; bottom: 20px; transform: translateX(-50%); }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        
+        .btn-delete-all { background: var(--danger-red); color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-delete-item { color: var(--danger-red); background: none; border: none; cursor: pointer; font-size: 1.1rem; }
+
+        .manage-workers-box { background: #f8f9fa; border: 1px solid #ddd; padding: 15px; border-radius: 10px; margin-top: 20px; }
+        .worker-item-manage { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; }
+
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 20px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 20px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+    </style>
+</head>
+<body>
+
+<div class="app-header">
+    <h3 style="margin:0;"><i class="fas fa-store"></i> سجل المبيعات</h3>
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <div id="syncStatus" style="font-size: 0.8rem; font-weight: bold;"></div>
+        <button onclick="askPin()" style="background:none; border:none; font-size: 24px; cursor:pointer;">⚙️</button>
+    </div>
+</div>
+
+<div class="grid-container" id="workerGrid"></div>
+<div id="toast">تم الحفظ ✅</div>
+
+<div id="adminPanel">
+    <div class="admin-box">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="margin:0;">لوحة التحكم والادارة</h2>
+            <button onclick="closeAdmin()" style="background:#666; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer;">إغلاق</button>
+        </div>
+        
+        <hr>
+
+        <div class="manage-workers-box">
+            <h4><i class="fas fa-users-cog"></i> إدارة الموظفين</h4>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <input type="text" id="newWorkerName" placeholder="اسم الموظف الجديد" style="flex:1; padding:10px; border-radius:5px; border:1px solid #ccc;">
+                <button onclick="addWorker()" style="background:var(--success-green); color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer;">إضافة</button>
+            </div>
+            <div id="workersList"></div>
+        </div>
+
+        <hr>
+        
+        <h4>تاريخ التقرير</h4>
+        <div style="margin-bottom: 20px;">
+            من: <input type="date" id="dateF" style="padding:5px;"> 
+            إلى: <input type="date" id="dateT" style="padding:5px;">
+            <button onclick="getReport()" style="padding: 10px 20px; background: #007bff; color:white; border:none; border-radius:5px; cursor:pointer;">عرض </button>
+        </div>
+        
+        <div id="summaryArea"></div>
+        <div id="detailedReportArea"></div>
+    </div>
+</div>
+
+<script>
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyyFcvV-C8uqQqRuLAZa0563KxeKRmyPuB3LDnttCZES6vkBR0C3RDXtPWwzH7JdHbx/exec";
+    
+    let workers = JSON.parse(localStorage.getItem('s_workers')) || ["احمد", "محمد", "يوسف", "ماجد"];
+    let trans = JSON.parse(localStorage.getItem('s_trans')) || [];
+    let queue = JSON.parse(localStorage.getItem('s_queue')) || [];
+    let isProcessing = false;
+
+    const ADMIN_PIN = "1133";
+    const DELETE_PIN = "1385";
+
+    function init() {
+        // واجهة الإدخال
+        const grid = document.getElementById('workerGrid');
+        grid.innerHTML = '';
+        workers.forEach((name, i) => {
+            grid.innerHTML += `
+                <div class="worker-card">
+                    <div class="worker-name-box"><i class="fas fa-user-circle"></i> ${name}</div>
+                    <div class="input-area">
+                        <input type="number" id="val-${i}" placeholder="0.00" inputmode="decimal">
+                        <div class="btn-group">
+                            <button class="btn-action btn-cash" onclick="add(${i}, 'كاش')">
+                                <i class="fas fa-money-bill-wave"></i> كاش
+                            </button>
+                            <button class="btn-action btn-visa" onclick="add(${i}, 'شبكة')">
+                                <i class="fas fa-credit-card"></i> شبكة
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+        });
+        updateManageList();
+        updateSyncUI();
+        processQueue();
+    }
+
+    function updateManageList() {
+        const list = document.getElementById('workersList');
+        list.innerHTML = '';
+        workers.forEach((name, i) => {
+            list.innerHTML += `
+                <div class="worker-item-manage">
+                    <span>${name}</span>
+                    <button onclick="removeWorker(${i})" style="color:red; background:none; border:none; cursor:pointer;"><i class="fas fa-user-minus"></i> حذف</button>
+                </div>`;
+        });
+    }
+
+    function addWorker() {
+        const n = document.getElementById('newWorkerName');
+        if(n.value.trim()) {
+            workers.push(n.value.trim());
+            localStorage.setItem('s_workers', JSON.stringify(workers));
+            n.value = ''; init();
+        }
+    }
+
+    function removeWorker(i) {
+        if(confirm("حذف الموظف؟")) {
+            workers.splice(i, 1);
+            localStorage.setItem('s_workers', JSON.stringify(workers));
+            init();
+        }
+    }
+
+    function add(idx, type) {
+        const input = document.getElementById(`val-${idx}`);
+        const amt = parseFloat(input.value);
+        if(!amt || amt <= 0) return;
+
+        const data = {
+            date: new Date().toLocaleDateString('en-CA'),
+            time: new Date().toLocaleTimeString('ar-SA'),
+            name: workers[idx],
+            amt: amt,
+            type: type,
+            id: Date.now() + Math.random().toString(36).substr(2, 5)
+        };
+
+        trans.push(data);
+        localStorage.setItem('s_trans', JSON.stringify(trans));
+        queue.push(data);
+        localStorage.setItem('s_queue', JSON.stringify(queue));
+        
+        showToast(`تم الحفظ ✅`);
+        input.value = '';
+        updateSyncUI();
+        if (!isProcessing) processQueue();
+    }
+
+    async function processQueue() {
+        if (isProcessing || queue.length === 0) return;
+        isProcessing = true;
+        updateSyncUI();
+        try {
+            await fetch(GOOGLE_SCRIPT_URL, { method: "POST", mode: "no-cors", body: JSON.stringify(queue[0]) });
+            queue.shift();
+            localStorage.setItem('s_queue', JSON.stringify(queue));
+        } catch (e) {
+            isProcessing = false;
+            setTimeout(processQueue, 5000);
+            return;
+        }
+        isProcessing = false;
+        updateSyncUI();
+        if (queue.length > 0) processQueue();
+    }
+
+    function updateSyncUI() {
+        const s = document.getElementById('syncStatus');
+        s.innerHTML = queue.length > 0 ? `<span style="color:orange">⏳ يتم الحفظ: ${queue.length}</span>` : `<span style="color:green"> جاهز ✅</span>`;
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.innerHTML = msg; t.className = "show";
+        setTimeout(() => { t.className = ""; }, 3000);
+    }
+
+    function askPin() {
+        if(prompt("كلمة سر المدير:") === ADMIN_PIN) {
+            document.getElementById('adminPanel').style.display = 'block';
+            getReport();
+        }
+    }
+
+    function closeAdmin() { document.getElementById('adminPanel').style.display = 'none'; }
+
+    // لوحة المدير المفضلة لديك (بدون تغيير)
+    function getReport() {
+        const f = document.getElementById('dateF').value;
+        const t = document.getElementById('dateT').value;
+        let filtered = trans.filter(x => (!f || x.date >= f) && (!t || x.date <= t));
+        let stats = {}; let logs = {};
+        workers.forEach(w => { stats[w] = { cash: 0, card: 0, count: 0 }; logs[w] = ""; });
+
+        filtered.slice().reverse().forEach(x => {
+            if(!stats[x.name]) return;
+            stats[x.name].count++;
+            if(x.type === 'كاش') stats[x.name].cash += x.amt; else stats[x.name].card += x.amt;
+            logs[x.name] += `<tr><td>${x.amt}</td><td>${x.type}</td><td>${x.date} ${x.time}</td><td><button class="btn-delete-item" onclick="deleteRow('${x.id}')"><i class="fas fa-trash-alt"></i></button></td></tr>`;
+        });
+
+        let sumHtml = `<div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px;"><h3>ملخص التقرير</h3><button class="btn-delete-all" onclick="clearData()">مسح السجل</button></div><div class="table-responsive"><table><tr class="total-row"><th>الموظف</th><th>العمليات</th><th>كاش</th><th>شبكة</th><th>المجموع</th></tr>`;
+        let tc=0, ts=0, tcnt=0;
+        for (let n in stats) {
+            let total = stats[n].cash + stats[n].card;
+            tc+=stats[n].cash; ts+=stats[n].card; tcnt+=stats[n].count;
+            sumHtml += `<tr><td><b>${n}</b></td><td style="color:#d39e00; font-weight:bold;">${stats[n].count}</td><td>${stats[n].cash}</td><td>${stats[n].card}</td><td style="background:#e3effd; font-weight:bold;">${total}</td></tr>`;
+        }
+        sumHtml += `<tr class="total-row"><td>الإجمالي العام</td><td>${tcnt}</td><td>${tc}</td><td>${ts}</td><td style="background:var(--success-green); color:#fff;">${tc+ts}</td></tr></table></div>`;
+        document.getElementById('summaryArea').innerHTML = sumHtml;
+
+        let detHtml = `<h3 style="margin-top:30px;">📋 تفاصيل التقرير</h3>`;
+        for (let n in logs) { if(logs[n]) detHtml += `<div class="worker-section"><div class="worker-title">${n} <span class="count-badge">${stats[n].count}</span></div><div class="table-responsive"><table><thead><tr><th>المبلغ</th><th>النوع</th><th>الوقت</th><th>حذف</th></tr></thead><tbody>${logs[n]}</tbody></table></div></div>`; }
+        document.getElementById('detailedReportArea').innerHTML = detHtml;
+    }
+
+    function deleteRow(id) {
+        if(prompt("رمز المسح:") === DELETE_PIN) {
+            trans = trans.filter(x => x.id !== id);
+            localStorage.setItem('s_trans', JSON.stringify(trans)); getReport();
+        }
+    }
+
+    function clearData() {
+        if(confirm("مسح الكل؟") && prompt("رمز المسح:") === DELETE_PIN) {
+            trans = []; localStorage.setItem('s_trans', JSON.stringify(trans)); getReport();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
